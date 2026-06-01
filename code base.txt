@@ -1,0 +1,9 @@
+
+
+itmed98@gmail.com
+98Saturno@/*26
+
+
+
+npm run dev
+ http://localhost:5173 🚀
