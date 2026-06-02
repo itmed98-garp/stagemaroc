@@ -19,12 +19,30 @@ export default function OffreDetail({ session }) {
   }, [id, session])
 
   const fetchOffre = async () => {
-    const { data } = await supabase
+    // نبحث أولاً في جدول الشركات الحقيقية
+    const { data: d1 } = await supabase
       .from('offres')
       .select('*, entreprises(nom, logo_url, ville, secteur, description, site_web)')
       .eq('id', id)
       .single()
-    setOffre(data)
+
+    if (d1) {
+      setOffre(d1)
+      setLoading(false)
+      return
+    }
+
+    // إذا ما لقيناش نبحث في جدول الـ scraper
+    const { data: d2 } = await supabase
+      .from('offres_scraper')
+      .select('*, entreprises_scraper(nom, logo_url, ville, secteur, description, site_web)')
+      .eq('id', id)
+      .single()
+
+    if (d2) {
+      // نوحد البيانات
+      setOffre({ ...d2, entreprises: d2.entreprises_scraper, _isScraper: true })
+    }
     setLoading(false)
   }
 
@@ -88,11 +106,22 @@ export default function OffreDetail({ session }) {
           {/* Main Content */}
           <div className="md:col-span-2 space-y-6">
             <div className="bg-white rounded-2xl p-6 border border-gray-100">
-              {offre.est_en_vedette && (
-                <span className="bg-amber-100 text-amber-700 text-xs font-semibold px-2 py-1 rounded-full mb-3 inline-block">⭐ عرض مميز</span>
-              )}
+              <div className="flex flex-wrap gap-2 mb-3">
+                {offre.est_en_vedette && (
+                  <span className="bg-amber-100 text-amber-700 text-xs font-semibold px-2 py-1 rounded-full">⭐ عرض مميز</span>
+                )}
+                {offre._isScraper && offre.source && (
+                  <span className="bg-gray-100 text-gray-500 text-xs px-2 py-1 rounded-full">🔗 {offre.source}</span>
+                )}
+              </div>
               <h1 className="text-2xl font-extrabold text-gray-900">{offre.titre}</h1>
               <p className="text-green-600 font-semibold mt-1 text-lg">{offre.entreprises?.nom}</p>
+              {offre._isScraper && offre.source_url && (
+                <a href={offre.source_url} target="_blank" rel="noreferrer"
+                  className="mt-3 inline-flex items-center gap-2 bg-blue-50 text-blue-600 hover:bg-blue-100 px-4 py-2 rounded-xl text-sm font-medium transition-colors">
+                  🔗 عرض الإعلان الأصلي
+                </a>
+              )}
 
               <div className="flex flex-wrap gap-2 mt-4">
                 <span className="bg-gray-100 text-gray-600 text-sm px-3 py-1 rounded-full">📍 {offre.ville}</span>
@@ -138,6 +167,21 @@ export default function OffreDetail({ session }) {
           {/* Apply Sidebar */}
           <div className="space-y-4">
             <div className="bg-white rounded-2xl p-6 border border-gray-100 sticky top-20">
+              {/* عرض scraper — زر للرابط الأصلي فقط */}
+              {offre._isScraper ? (
+                <div className="text-center">
+                  <p className="text-gray-500 text-sm mb-4">هذا العرض من موقع خارجي — التقديم يكون مباشرة على الموقع الأصلي</p>
+                  {offre.source_url ? (
+                    <a href={offre.source_url} target="_blank" rel="noreferrer"
+                      className="block w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded-xl font-bold transition-colors text-center">
+                      تقدم على {offre.source || 'الموقع الأصلي'} 🚀
+                    </a>
+                  ) : (
+                    <p className="text-gray-400 text-sm">الرابط غير متاح</p>
+                  )}
+                </div>
+              ) : null}
+              {!offre._isScraper && <>
               {success ? (
                 <div className="text-center">
                   <div className="w-14 h-14 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-3">
@@ -189,6 +233,7 @@ export default function OffreDetail({ session }) {
                   )}
                 </>
               )}
+              </>}
             </div>
           </div>
         </div>
